@@ -24,3 +24,20 @@ company, contact, email, phone, city, state, industry, revenue, employees, produ
 
 ## `meta/finder`
 `{lastRun, added, total, note}` written by the lead finder after each run.
+
+## Hosted version: team and tasks (`supabase/migrations/0003_team_tasks.sql`)
+
+### `outbound.team_members`
+user_id (auth user), name, username, role (`admin` / `employee`), active. Created by the `manage-team` edge function. A switched-off member is banned in Auth and loses all data access.
+
+### `outbound.tasks`
+| Field | Notes |
+|---|---|
+| title, details | What needs doing |
+| assigned_to | team member's user_id |
+| due, priority | priority is High / Normal / Low |
+| status | To do, In progress, Done; `done_at` set when Done |
+| prospect_id, contact | Optional prospect; `contact` copies company, owner, title, phone, city, state, industry for the employee |
+| proof_path | Screenshot sent when an employee finished it: `task-proofs/<task id>/<random>.jpg` in Storage (`0004_task_proofs.sql`). Cleared when the task is reopened |
+| updates[] | `{at, by, kind: note|status|proof, note, path?}`, appended by `add_task_update` / `set_task_status` / `complete_task` |
+| created_by, created_at, updated_at | |

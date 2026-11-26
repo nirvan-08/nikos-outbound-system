@@ -144,24 +144,57 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion:no-preference){.drawer{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(24px);opacity:.6}}}
 .lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-top:5px solid var(--bar)}
 .lockcard{width:min(380px,100%);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:28px 24px;display:grid;gap:14px}
-.lockcard h1{font-family:var(--f-display);font-size:18px;margin:6px 0 2px;text-align:center;font-weight:700}
 .lockcard label.f input{padding:9px 11px}
 .lockerr{color:var(--danger);font-size:13px;min-height:1em}
 body.locked{overflow:hidden}
+
+/* tasks and team (admin) */
+.due-late{color:var(--danger);font-weight:600}
+.trunc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mlist li{display:flex;justify-content:space-between;gap:10px;font-size:13px;border-bottom:1px solid var(--line);padding-bottom:6px}
+
+/* employee view: My work */
+body[data-role="employee"] nav,body[data-role="employee"] #finder{display:none}
+body[data-role="employee"] .hrow{justify-content:space-between}
+.who{font-size:12px;color:var(--muted);font-weight:600}
+.mw-head h1{font-family:var(--f-display);font-size:24px;margin:0;text-wrap:balance}
+.mw-head p{margin:4px 0 0}
+.mw-list{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));align-items:start}
+.task{border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:var(--r);background:var(--surface);padding:14px 16px;display:grid;gap:10px;min-width:0}
+.task.late{--c:var(--danger)}
+.task h3{font-family:var(--f-display);font-size:17px;margin:0;text-wrap:balance}
+.task .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.task .details{margin:0;white-space:pre-wrap;font-size:13.5px}
+.task .contact{background:var(--sunk);border-radius:var(--r);padding:10px 12px;font-size:13px;display:grid;gap:3px}
+.task .contact b{font-size:14px}
+.task details summary{cursor:pointer;font-size:12.5px;color:var(--muted);font-weight:600}
+.task details .log{margin-top:10px}
+
+/* screenshot proof */
+.proof{border:1px dashed var(--accent);border-radius:var(--r);padding:12px;display:grid;gap:10px;background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+.proof.drag{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.proof p{margin:0}
+.proof-img{display:block;max-width:100%;max-height:260px;border-radius:var(--r);border:1px solid var(--line);background:var(--sunk);object-fit:contain}
+.proof-img.sm{max-height:120px}
+a.proof-link{display:inline-block;line-height:0}
+.shot-tag{font-family:var(--f-mono);font-size:10.5px;color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:3px;padding:0 4px;margin-left:6px;vertical-align:1px}
 </style>
 
 <header><div class="wrap hrow">
   <div class="brand" aria-label="Nikos Technologies">
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="var(--logo-bg)"/><g stroke="var(--logo-node)" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M26 13 L9.5 22"/><path d="M26 13 L9.5 30"/><path d="M26 13 L18.5 31"/></g><g fill="var(--logo-node)"><circle cx="9.5" cy="22" r="2.3"/><circle cx="9.5" cy="30" r="2.3"/><circle cx="18.5" cy="31" r="2"/></g><circle cx="26.5" cy="12.5" r="4.6" fill="var(--brand-dot)"/></svg>
     <div class="wordmark"><b>NIKOS</b><span>TECHNOLOGIES</span></div>
-    <div class="product">Manufacturer Pipeline</div>
+    <div class="product" id="product">Manufacturer Pipeline</div>
   </div>
   <nav role="tablist">
     <button class="tab" id="tab-prospects" role="tab" aria-selected="true">Prospects<span class="n" id="n-prospects">–</span></button>
     <button class="tab" id="tab-clients" role="tab" aria-selected="false">Clients<span class="n" id="n-clients">–</span></button>
+    <button class="tab" id="tab-tasks" role="tab" aria-selected="false" hidden>Tasks<span class="n" id="n-tasks">–</span></button>
+    <button class="tab" id="tab-team" role="tab" aria-selected="false" hidden>Team<span class="n" id="n-team">–</span></button>
   </nav>
   <div class="finder" id="finder"><span class="dot"></span><span id="finder-text">Lead finder: waiting for first run</span></div>
-  <button class="btn sm" id="signout">Sign out</button>
+  <div class="row"><span class="who" id="who"></span><button class="btn sm" id="signout">Sign out</button></div>
 </div></header>
 
 <div class="wrap"><main id="main">
@@ -191,13 +224,41 @@ body.locked{overflow:hidden}
       <tbody id="c-body"></tbody>
     </table><div id="c-empty" class="empty" hidden></div></div>
   </section>
+
+  <section id="view-tasks" hidden style="display:grid;gap:14px">
+    <div class="rail" id="t-rail"></div>
+    <div class="toolbar">
+      <input type="search" id="tq" placeholder="Search tasks or companies">
+      <select id="f-who" aria-label="Assigned to"><option value="all">Everyone</option></select>
+      <button class="btn primary" id="add-task">New task</button>
+    </div>
+    <div class="tablebox"><table>
+      <thead><tr><th>Task</th><th>Assigned to</th><th>About</th><th>Due</th><th>Priority</th><th>Status</th><th>Latest update</th></tr></thead>
+      <tbody id="t-body"></tbody>
+    </table><div id="t-empty" class="empty" hidden></div></div>
+  </section>
+
+  <section id="view-team" hidden style="display:grid;gap:14px">
+    <div class="toolbar"><p class="note" style="flex:1 1 300px;margin:0">Employees sign in on this same page with their username and see only the tasks you give them. They can't see prospects, clients or this tab, and can't send email.</p>
+      <button class="btn primary" id="add-member">Add employee</button></div>
+    <div class="tablebox"><table style="min-width:640px">
+      <thead><tr><th>Name</th><th>Username</th><th>Role</th><th class="num">Open tasks</th><th>Login</th></tr></thead>
+      <tbody id="m-body"></tbody>
+    </table><div id="m-empty" class="empty" hidden></div></div>
+  </section>
+
+  <section id="view-mywork" hidden style="display:grid;gap:16px">
+    <div class="mw-head"><h1 id="mw-hello">My work</h1><p class="note" id="mw-sub"></p></div>
+    <div class="rail" id="mw-rail"></div>
+    <div id="mw-list" class="mw-list"></div>
+    <div id="mw-empty" class="empty" hidden></div>
+  </section>
 </main></div>
 
 <div id="lock" class="lock">
-  <form id="lock-form" class="lockcard" autocomplete="on">
+  <form id="lock-form" class="lockcard" autocomplete="on" aria-label="Sign in">
     <div class="brand" style="justify-content:center"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="var(--logo-bg)"/><g stroke="var(--logo-node)" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M26 13 L9.5 22"/><path d="M26 13 L9.5 30"/><path d="M26 13 L18.5 31"/></g><g fill="var(--logo-node)"><circle cx="9.5" cy="22" r="2.3"/><circle cx="9.5" cy="30" r="2.3"/><circle cx="18.5" cy="31" r="2"/></g><circle cx="26.5" cy="12.5" r="4.6" fill="var(--brand-dot)"/></svg>
       <div class="wordmark"><b>NIKOS</b><span>TECHNOLOGIES</span></div></div>
-    <h1>Sign in to Manufacturer Pipeline</h1>
     <label class="f">Username<input id="lock-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label class="f">Password<input id="lock-pass" name="password" type="password" autocomplete="current-password"></label>
     <div id="lock-err" class="lockerr" role="alert"></div>
@@ -272,9 +333,16 @@ function docRef(c,id){return {
 }}
 const sbdb={collection(c){return {doc:id=>docRef(c,id),onSnapshot(next,err){(subs[c]=subs[c]||[]).push({next:rows=>next(snapOf(rows)),err});refresh(c);return()=>{}}}},doc(p){const [c,id]=p.split("/");return docRef(c,id)}};
 let db=null,mcp=null,prospects=[],clients=[],finderMeta=null,loadedP=false,loadedC=false;
-let ui={tab:"prospects",status:"New",seg:"active",q:"",fit:"all",contact:"all",sort:"fit",cq:""};
-let drawer=null; // {kind,id,isNew}
-try{const t=localStorage.getItem("pp-tab");if(t==="clients")ui.tab="clients"}catch(e){}
+let ui={tab:"prospects",status:"New",seg:"active",q:"",fit:"all",contact:"all",sort:"fit",cq:"",tstatus:"open",who:"all",tq:"",mw:"open"};
+let drawer=null; // {kind: p|c|t|m, id, isNew, preset}
+const TABS=["prospects","clients","tasks","team"];
+try{const t=localStorage.getItem("pp-tab");if(TABS.includes(t))ui.tab=t}catch(e){}
+/* Team and tasks (see supabase/migrations/0003_team_tasks.sql) */
+let me=null,team=[],tasks=[],loadedT=false,loadedM=false,teamReady=true;
+const TSTAT=["To do","In progress","Done"];
+const TSC={"To do":"--s-new","In progress":"--s-meeting",Done:"--s-accepted"};
+const PRIO=["High","Normal","Low"];
+const PRC={High:"--s-denied",Normal:"--s-contacted",Low:"--s-new"};
 
 function banner(text,err){const b=$("#banner");if(!text){b.hidden=true;return}b.hidden=false;b.className="banner"+(err?" err":"");b.textContent=text}
 
@@ -366,11 +434,285 @@ function renderFinder(){
   t.textContent=`Lead finder: last run ${fmtTime(finderMeta.lastRun)}, +${finderMeta.added||0} leads`;
 }
 function render(){
-  const p=ui.tab==="prospects";
-  $("#view-prospects").hidden=!p;$("#view-clients").hidden=p;
-  $("#tab-prospects").setAttribute("aria-selected",p);$("#tab-clients").setAttribute("aria-selected",!p);
-  renderProspects();renderClients();renderFinder();
+  const emp=!!me&&me.role==="employee";
+  if(!emp&&(ui.tab==="tasks"||ui.tab==="team")&&!(me&&teamReady))ui.tab="prospects";
+  TABS.forEach(v=>{$("#view-"+v).hidden=emp||ui.tab!==v;$("#tab-"+v).setAttribute("aria-selected",!emp&&ui.tab===v)});
+  $("#view-mywork").hidden=!emp;
+  if(emp){renderMyWork();return}
+  renderProspects();renderClients();renderFinder();renderTasks();renderTeam();
 }
+
+/* ---------- Tasks (admin) ---------- */
+const memberName=id=>{const m=team.find(x=>x.user_id===id);return m?m.name:(me&&id===me.user_id?me.name:"Someone")};
+function isLate(t){return t.status!=="Done"&&t.due&&t.due<today()}
+function dueHTML(t){if(!t.due)return '<span class="sub">No date</span>';const late=isLate(t);const lbl=t.due===today()?"Today":fmtDate(t.due);return `<span class="${late?"due-late":""}">${lbl}${late?" · late":""}</span>`}
+const tPill=s=>`<span class="pill" style="--c:var(${TSC[s]||"--s-new"})">${esc(s)}</span>`;
+const pPill=s=>`<span class="pill" style="--c:var(${PRC[s]||"--s-new"})">${esc(s)}</span>`;
+function lastUpdate(t){const u=(t.updates||[]).slice(-1)[0];return u?`<div class="trunc">${esc(u.note)}</div><div class="sub">${esc(u.by||"")} · ${fmtTime(u.at)}</div>`:'<span class="sub">—</span>'}
+function taskOrder(a,b){const late=x=>isLate(x)?0:1,done=x=>x.status==="Done"?1:0,pr=x=>PRIO.indexOf(x.priority);
+  return done(a)-done(b)||late(a)-late(b)||String(a.due||"9999").localeCompare(String(b.due||"9999"))||pr(a)-pr(b)||String(b.created_at).localeCompare(String(a.created_at))}
+function tStatusOK(t,s){return s==="all"||(s==="open"?t.status!=="Done":s==="late"?isLate(t):t.status===s)}
+function renderTasks(){
+  $("#n-tasks").textContent=loadedT?tasks.filter(t=>t.status!=="Done").length:"–";
+  const base=tasks.filter(t=>ui.who==="all"||t.assigned_to===ui.who);
+  const n=s=>base.filter(t=>tStatusOK(t,s)).length;
+  const tab=([k,l,c])=>`<button aria-pressed="${ui.tstatus===k}" data-tst="${k}" ${c?`style="--c:var(${c})"`:""}>${c?'<span class="dotc"></span>':""}${l}<span class="val">${loadedT?n(k):"–"}</span></button>`;
+  $("#t-rail").innerHTML=[["open","Open",null],["late","Late","--s-denied"],...TSTAT.map(s=>[s,s,TSC[s]])].map(tab).join("")+'<span class="sep"></span>'+tab(["all","All",null]);
+  const who=$("#f-who");const opts='<option value="all">Everyone</option>'+team.map(m=>`<option value="${esc(m.user_id)}"${ui.who===m.user_id?" selected":""}>${esc(m.name)}${m.active?"":" (switched off)"}</option>`).join("");
+  if(who.innerHTML!==opts)who.innerHTML=opts;
+  const q=ui.tq.trim().toLowerCase();
+  const rows=base.filter(t=>tStatusOK(t,ui.tstatus)&&(!q||[t.title,t.details,t.contact&&t.contact.company,memberName(t.assigned_to)].join(" ").toLowerCase().includes(q))).sort(taskOrder);
+  const body=$("#t-body"),empty=$("#t-empty");
+  if(!loadedT){body.innerHTML="";empty.hidden=false;empty.innerHTML="<h3>Loading tasks…</h3>";return}
+  if(!rows.length){body.innerHTML="";empty.hidden=false;
+    empty.innerHTML=tasks.length?"<h3>No tasks match</h3><p>Pick another tab above or clear the search.</p>":
+      (team.some(m=>m.role==="employee")?`<h3>No tasks yet</h3><p>Give someone their first task. They'll see it as soon as they sign in.</p><p><button class="btn primary" data-act="new-task">New task</button></p>`:
+      `<h3>Add your team first</h3><p>Create a login for each employee in the Team tab, then hand them tasks here.</p><p><button class="btn primary" data-act="go-team">Open Team</button></p>`);return}
+  empty.hidden=true;
+  body.innerHTML=rows.map(t=>`<tr data-tid="${esc(t.id)}">
+    <td style="max-width:320px"><div class="co">${esc(t.title)}</div>${t.details?`<div class="sub trunc">${esc(t.details)}</div>`:""}</td>
+    <td>${esc(memberName(t.assigned_to))}</td>
+    <td>${t.contact&&t.contact.company?esc(t.contact.company):'<span class="sub">—</span>'}</td>
+    <td style="white-space:nowrap">${dueHTML(t)}</td>
+    <td>${pPill(t.priority)}</td>
+    <td style="white-space:nowrap">${tPill(t.status)}${t.proof_path?'<span class="shot-tag" title="Done with a screenshot">SHOT</span>':""}</td>
+    <td style="max-width:260px">${lastUpdate(t)}</td></tr>`).join("");
+}
+function updatesHTML(t){
+  const u=(t.updates||[]).slice().reverse();
+  if(!u.length)return '<li class="note">No updates yet.</li>';
+  return u.map(e=>`<li class="${e.kind==="note"?"email":"call"}"><div class="when">${fmtTime(e.at)} · ${esc(e.by||"")}${e.kind==="status"?" · status":e.kind==="proof"?" · done with screenshot":""}</div><div>${esc(e.note||"")}</div>${e.kind==="proof"&&e.path?`<div style="margin-top:6px">${proofImg(e.path,true)}</div>`:""}</li>`).join("");
+}
+function drawTask(){
+  const d=$("#drawer");const pre=drawer.preset||{};
+  const t=drawer.isNew?{title:"",details:"",assigned_to:pre.assigned_to||"",due:"",priority:"Normal",status:"To do",contact:pre.contact||{},updates:[]}:tasks.find(x=>x.id===drawer.id);
+  if(!t){closeDrawer();return}
+  const people=team.filter(m=>m.active||m.user_id===t.assigned_to);
+  const opt=(list,val)=>list.map(o=>`<option${o===val?" selected":""}>${esc(o)}</option>`).join("");
+  d.innerHTML=`<div class="dhead"><div style="min-width:0"><h2>${drawer.isNew?"New task":esc(t.title)}</h2>
+      ${drawer.isNew?"":`<div class="sub" style="margin-top:4px">For ${esc(memberName(t.assigned_to))} · created ${fmtTime(t.created_at)}${t.done_at?" · done "+fmtTime(t.done_at):""}</div>`}</div>
+      <button class="btn sm x" data-act="close">Close</button></div>
+    <div class="dbody">
+      <div class="sec"><h3>${drawer.isNew?"Task":"Edit task"}</h3><div class="grid2">
+        <label class="f full">What needs doing<input id="t-title" maxlength="200" value="${esc(t.title)}" placeholder="e.g. Call the owner and book a demo visit"></label>
+        <label class="f full">Details<textarea id="t-details" rows="4" placeholder="Anything they need to know">${esc(t.details)}</textarea></label>
+        <label class="f">Assign to<select id="t-who">${people.length?"":'<option value="">Add an employee in Team first</option>'}${people.map(m=>`<option value="${esc(m.user_id)}"${m.user_id===t.assigned_to?" selected":""}>${esc(m.name)}${me&&m.user_id===me.user_id?" (me)":""}</option>`).join("")}</select></label>
+        <label class="f">Due date<input id="t-due" type="date" value="${esc(t.due||"")}"></label>
+        <label class="f">Priority<select id="t-prio">${opt(PRIO,t.priority)}</select></label>
+        <label class="f">Status<select id="t-status">${opt(TSTAT,t.status)}</select></label>
+        <label class="f full">About a prospect (optional)<input id="t-prospect" list="t-prospects" value="${esc(t.contact&&t.contact.company||"")}" placeholder="Start typing a company name">
+          <datalist id="t-prospects">${prospects.map(p=>`<option value="${esc(p.company)}">`).join("")}</datalist></label>
+      </div>
+      <p class="note" style="margin:8px 0 0">The employee sees only that prospect's company, owner, phone and city on the task. Nothing else from your pipeline.</p>
+      <div class="row" style="margin-top:12px"><button class="btn primary" data-act="t-save">${drawer.isNew?"Assign task":"Save changes"}</button><span id="t-msg" class="note"></span>
+        ${drawer.isNew?"":`<span style="margin-left:auto"></span><button class="btn sm" data-act="t-delete">Delete</button>`}</div>
+      <div id="t-del"></div></div>
+      ${!drawer.isNew&&t.proof_path?`<div class="sec"><h3>Screenshot</h3>${proofImg(t.proof_path)}<p class="note" style="margin:6px 0 0">Sent when it was marked done${t.done_at?" on "+fmtTime(t.done_at):""}. Click to open full size.</p></div>`:""}
+      ${drawer.isNew?"":`<div class="sec"><h3>Updates</h3><div class="row"><input id="t-note" style="flex:1 1 200px;min-width:0" maxlength="2000" placeholder="Add a note for ${esc(memberName(t.assigned_to))}"><button class="btn" data-act="t-note">Add</button></div>
+        <ul class="log" id="t-log" style="margin-top:12px">${updatesHTML(t)}</ul></div>`}
+    </div>`;
+  fillProofImages(d);
+}
+function snapshotContact(p){return {company:p.company||"",owner:p.owner||"",title:p.title||"",phone:p.phone||"",city:p.city||"",state:p.state||"",industry:p.industry||""}}
+async function saveTask(){
+  const msg=$("#t-msg");const title=$("#t-title").value.trim(),who=$("#t-who").value;
+  if(!title){msg.textContent="Write what needs doing.";return}
+  if(!who){msg.textContent="Pick who this is for. Add employees in the Team tab first.";return}
+  const old=drawer.isNew?null:tasks.find(x=>x.id===drawer.id);
+  const pname=$("#t-prospect").value.trim();let prospect_id=null,contact={};
+  if(pname){
+    const p=prospects.find(x=>x.company===pname);
+    if(p){prospect_id=p.id;contact=snapshotContact(p)}
+    else if(old&&old.contact&&old.contact.company===pname){prospect_id=old.prospect_id;contact=old.contact}
+    else if(drawer.preset&&drawer.preset.contact&&drawer.preset.contact.company===pname){prospect_id=drawer.preset.prospect_id;contact=drawer.preset.contact}
+    else{msg.textContent="Pick a prospect from the list, or leave it empty.";return}
+  }
+  const status=$("#t-status").value;
+  const row={title,details:$("#t-details").value.trim(),assigned_to:who,due:$("#t-due").value||null,priority:$("#t-prio").value,prospect_id,contact,updated_at:new Date().toISOString()};
+  const btn=document.querySelector('[data-act="t-save"]');btn.disabled=true;
+  try{
+    if(drawer.isNew){
+      const {data,error}=await sb.from("tasks").insert({...row,status,done_at:status==="Done"?new Date().toISOString():null}).select().single();
+      if(error)throw error;
+      await loadTasks();drawer={kind:"t",id:data.id,isNew:false};drawTask();toast(`Task given to ${esc(memberName(who))}.`);
+    }else{
+      const {error}=await sb.from("tasks").update(row).eq("id",drawer.id);if(error)throw error;
+      if(old&&old.status!==status){const {error:e2}=await sb.rpc("set_task_status",{p_task:drawer.id,p_status:status});if(e2)throw e2}
+      await loadTasks();drawTask();const m=$("#t-msg");if(m)m.textContent="Saved.";
+    }
+  }catch(e){msg.textContent="Couldn't save: "+(e.message||"try again");btn.disabled=false}
+}
+async function addTaskNote(id,note){const {error}=await sb.rpc("add_task_update",{p_task:id,p_note:note});if(error)throw error;await loadTasks()}
+async function setTaskStatus(id,s){const {error}=await sb.rpc("set_task_status",{p_task:id,p_status:s});if(error)throw error;await loadTasks()}
+
+/* ---------- Screenshot proof (supabase/migrations/0004_task_proofs.sql) ---------- */
+// Employees mark a task done by uploading a screenshot to the private
+// task-proofs bucket under <task id>/, then calling complete_task, which
+// checks the file is really there.
+const PROOF_BUCKET="task-proofs";
+const signedUrls={}; // path -> {url, until}
+async function proofUrl(path){
+  const c=signedUrls[path];if(c&&c.until>Date.now())return c.url;
+  const {data,error}=await sb.storage.from(PROOF_BUCKET).createSignedUrl(path,3600);if(error||!data)return null;
+  signedUrls[path]={url:data.signedUrl,until:Date.now()+50*60e3};return data.signedUrl;
+}
+function proofImg(path,sm){return `<a class="proof-link" target="_blank" rel="noopener" title="Open full size"><img class="proof-img${sm?" sm":""}" data-proofpath="${esc(path)}" alt="Screenshot sent when the task was marked done"></a>`}
+function fillProofImages(root){root.querySelectorAll("img[data-proofpath]:not([src])").forEach(async img=>{const u=await proofUrl(img.dataset.proofpath);if(u){img.src=u;const a=img.closest("a");if(a)a.href=u}})}
+// Phone screenshots can be several MB; shrink to at most 1600px as JPEG.
+async function shrinkImage(file){
+  if(!file||!/^image\//.test(file.type))throw new Error("Pick an image file, like a PNG or JPG screenshot.");
+  let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw new Error("That image couldn't be read. Try a PNG or JPG.")}
+  const s=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(bmp.width*s));c.height=Math.max(1,Math.round(bmp.height*s));
+  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.85));if(!blob)throw new Error("Couldn't prepare the image.");return blob;
+}
+const proofOpen=new Set(),proofBlob={},proofPreview={};
+const errBox=id=>document.querySelector(`[data-err="${CSS.escape(id)}"]`);
+function showErr(id,m){const e=errBox(id);if(e){e.hidden=false;e.textContent=m}}
+function clearProof(id){proofOpen.delete(id);if(proofPreview[id])URL.revokeObjectURL(proofPreview[id]);delete proofBlob[id];delete proofPreview[id]}
+async function setProofFile(id,file){
+  try{const blob=await shrinkImage(file);if(proofPreview[id])URL.revokeObjectURL(proofPreview[id]);proofBlob[id]=blob;proofPreview[id]=URL.createObjectURL(blob);renderMyWork()}
+  catch(e){showErr(id,e.message)}
+}
+async function submitProof(id,btn){
+  const blob=proofBlob[id];if(!blob){showErr(id,"Add a screenshot first.");return}
+  const reset=()=>{btn.disabled=false;btn.textContent="Submit and mark done"};
+  btn.disabled=true;btn.textContent="Uploading…";
+  const name=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
+  const path=`${id}/${name}.jpg`;
+  const {error:upErr}=await sb.storage.from(PROOF_BUCKET).upload(path,blob,{contentType:"image/jpeg",upsert:false});
+  if(upErr){reset();showErr(id,"Couldn't upload the screenshot: "+upErr.message);return}
+  const {error}=await sb.rpc("complete_task",{p_task:id,p_proof:path});
+  if(error){reset();showErr(id,"Couldn't mark it done: "+error.message);return}
+  clearProof(id);await loadTasks();toast("Marked done with your screenshot.");
+}
+
+/* ---------- Team (admin) ---------- */
+function renderTeam(){
+  $("#n-team").textContent=loadedM?team.filter(m=>m.role==="employee"&&m.active).length:"–";
+  const body=$("#m-body"),empty=$("#m-empty");
+  if(!loadedM){body.innerHTML="";empty.hidden=false;empty.innerHTML="<h3>Loading team…</h3>";return}
+  const open=id=>tasks.filter(t=>t.assigned_to===id&&t.status!=="Done").length;
+  const rows=team.slice().sort((a,b)=>(a.role==="admin"?-1:b.role==="admin"?1:0)||(b.active-a.active)||a.name.localeCompare(b.name));
+  empty.hidden=team.some(m=>m.role==="employee");
+  empty.innerHTML=`<h3>No employees yet</h3><p>Add a login for each person. Give them the username and password; they sign in on this page.</p>`;
+  body.innerHTML=rows.map(m=>`<tr data-mid="${esc(m.user_id)}">
+    <td><div class="co">${esc(m.name)}</div></td><td class="mono">${esc(m.username)}</td>
+    <td>${m.role==="admin"?'<span class="pill" style="--c:var(--accent)">Admin</span>':'<span class="sub">Employee</span>'}</td>
+    <td class="num mono">${open(m.user_id)}</td>
+    <td>${m.active?'<span class="pill" style="--c:var(--s-accepted)">Active</span>':'<span class="pill" style="--c:var(--s-denied)">Switched off</span>'}</td></tr>`).join("");
+}
+const TEAM_FIX={username_taken:"That username is already used. Pick another.",bad_username:"Usernames are 3 to 32 lowercase letters, numbers, dots, dashes or underscores.",
+  weak_password:"Use a password of at least 8 characters.",not_allowed:"Only the admin can manage the team.",
+  not_deployed:"The team function isn't deployed in Supabase yet (supabase/functions/manage-team)."};
+async function teamCall(action,payload){
+  const {data,error}=await sb.functions.invoke("manage-team",{body:{action,...payload}});
+  if(error){let d={};let status=0;try{status=error.context.status;d=await error.context.json()}catch(x){}
+    const code=d.code||(status===404?"not_deployed":"upstream_error");throw {code,message:TEAM_FIX[code]||d.message||error.message}}
+  return data;
+}
+function drawMember(){
+  const d=$("#drawer");
+  if(drawer.isNew){
+    d.innerHTML=`<div class="dhead"><div><h2>Add employee</h2><div class="sub" style="margin-top:4px">They'll see only the tasks you give them.</div></div><button class="btn sm x" data-act="close">Close</button></div>
+      <div class="dbody"><div class="sec"><div class="grid2">
+        <label class="f full">Name<input id="mm-name" maxlength="60" placeholder="e.g. Ravi Kumar" autocomplete="off"></label>
+        <label class="f">Username<input id="mm-user" maxlength="32" placeholder="e.g. ravi" autocapitalize="off" spellcheck="false" autocomplete="off"></label>
+        <label class="f">Password<input id="mm-pass" type="text" minlength="8" placeholder="At least 8 characters" autocomplete="off"></label></div>
+        <p class="note">Share the username and password with them directly. You can set a new password here any time.</p>
+        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="m-create">Create login</button><span id="m-msg" class="note"></span></div></div></div>`;
+    return;
+  }
+  const m=team.find(x=>x.user_id===drawer.id);if(!m){closeDrawer();return}
+  const mine=tasks.filter(t=>t.assigned_to===m.user_id).sort(taskOrder);
+  const isAdmin=m.role==="admin";
+  d.innerHTML=`<div class="dhead"><div style="min-width:0"><h2>${esc(m.name)}</h2><div class="sub" style="margin-top:4px">Signs in as <span class="mono">${esc(m.username)}</span> · ${isAdmin?"Admin":"Employee"}${m.active?"":" · switched off"}</div></div><button class="btn sm x" data-act="close">Close</button></div>
+    <div class="dbody">
+      <div class="sec"><h3>Name</h3><div class="row"><input id="mm-name" maxlength="60" value="${esc(m.name)}" style="flex:1 1 200px;min-width:0"><button class="btn" data-act="m-rename">Save name</button></div></div>
+      <div class="sec"><h3>Set a new password</h3><div class="row"><input id="mm-pass" type="text" minlength="8" placeholder="At least 8 characters" autocomplete="off" style="flex:1 1 200px;min-width:0"><button class="btn" data-act="m-pass">Set password</button></div></div>
+      ${isAdmin?"":`<div class="sec"><h3>Login</h3><div class="row">${m.active?`<button class="btn danger" data-act="m-off">Switch off login</button><span class="note">They're signed out and can't see anything until you switch it back on. Their tasks stay.</span>`:`<button class="btn primary" data-act="m-on">Switch login back on</button>`}</div></div>`}
+      <div id="m-msg" class="note"></div>
+      <div class="sec"><h3>Tasks (${mine.filter(t=>t.status!=="Done").length} open)</h3>
+        ${m.active?`<div class="row" style="margin-bottom:10px"><button class="btn sm primary" data-act="task-for" data-uid="${esc(m.user_id)}">Give ${esc(m.name.split(" ")[0])} a task</button></div>`:""}
+        <ul class="mlist">${mine.length?mine.map(t=>`<li><span>${esc(t.title)}</span><span>${tPill(t.status)}</span></li>`).join(""):'<li class="note">None yet.</li>'}</ul></div>
+    </div>`;
+}
+async function memberAction(act){
+  const msg=$("#m-msg");msg.textContent="Working…";
+  try{
+    if(act==="m-create"){
+      const name=$("#mm-name").value.trim(),username=$("#mm-user").value.trim().toLowerCase(),password=$("#mm-pass").value;
+      if(!name){msg.textContent="Add their name.";return}
+      if(!/^[a-z0-9._-]{3,32}$/.test(username)){msg.textContent=TEAM_FIX.bad_username;return}
+      if(password.length<8){msg.textContent=TEAM_FIX.weak_password;return}
+      const r=await teamCall("create",{name,username,password});
+      await loadTeam();drawer={kind:"m",id:r.member.user_id,isNew:false};drawMember();
+      $("#m-msg").innerHTML=`Login created. Share these with ${esc(name)}: username <span class="copy">${esc(username)}</span>, and the password you set.`;return;
+    }
+    const id=drawer.id;
+    if(act==="m-rename"){const name=$("#mm-name").value.trim();if(!name){msg.textContent="Name can't be empty.";return}await teamCall("rename",{user_id:id,name});await loadTeam();drawMember();$("#m-msg").textContent="Name saved."}
+    else if(act==="m-pass"){const password=$("#mm-pass").value;if(password.length<8){msg.textContent=TEAM_FIX.weak_password;return}await teamCall("set_password",{user_id:id,password});$("#mm-pass").value="";msg.textContent="Password changed. Share the new one with them."}
+    else if(act==="m-off"||act==="m-on"){await teamCall("set_active",{user_id:id,active:act==="m-on"});await loadTeam();drawMember();$("#m-msg").textContent=act==="m-on"?"Login switched back on.":"Login switched off."}
+  }catch(e){msg.textContent=e.message||"Something went wrong."}
+}
+
+/* ---------- My work (employee) ---------- */
+function renderMyWork(){
+  if(!me||me.role!=="employee")return;
+  const first=String(me.name||"").split(" ")[0];
+  $("#mw-hello").textContent=`${greeting()}, ${first}`;
+  const open=tasks.filter(t=>t.status!=="Done"),late=open.filter(isLate);
+  $("#mw-sub").textContent=!loadedT?"Loading your tasks…":open.length?`${open.length} open task${open.length===1?"":"s"}${late.length?`, ${late.length} late`:""}.`:"Nothing open right now.";
+  const n=k=>k==="open"?open.length:k==="Done"?tasks.length-open.length:tasks.filter(t=>t.status===k).length;
+  const tab=([k,l,c])=>`<button aria-pressed="${ui.mw===k}" data-mw="${k}" ${c?`style="--c:var(${c})"`:""}>${c?'<span class="dotc"></span>':""}${l}<span class="val">${loadedT?n(k):"–"}</span></button>`;
+  $("#mw-rail").innerHTML=[["open","Open",null],["To do","To do",TSC["To do"]],["In progress","In progress",TSC["In progress"]],["Done","Done",TSC.Done]].map(tab).join("");
+  const rows=tasks.filter(t=>ui.mw==="open"?t.status!=="Done":t.status===ui.mw).sort(taskOrder);
+  // Keep anything typed in an update box across refreshes.
+  const drafts={};document.querySelectorAll("#mw-list input.tnote").forEach(i=>{if(i.value)drafts[i.dataset.task]=i.value});
+  const list=$("#mw-list"),empty=$("#mw-empty");
+  if(loadedT&&!rows.length){list.innerHTML="";empty.hidden=false;empty.innerHTML=ui.mw==="Done"?"<h3>Nothing finished yet</h3>":"<h3>You're all caught up</h3><p>New tasks show up here.</p>";return}
+  empty.hidden=true;
+  list.innerHTML=rows.map(t=>{
+    const c=t.contact||{};const ph=phoneDigits(c.phone);const late=isLate(t);
+    const id=esc(t.id);
+    const btns=t.status==="To do"?`<button class="btn primary" data-act="mw-status" data-task="${id}" data-to="In progress">Start</button><button class="btn" data-act="mw-done" data-task="${id}">Mark done</button>`
+      :t.status==="In progress"?`<button class="btn primary" data-act="mw-done" data-task="${id}">Mark done</button>`
+      :`<button class="btn" data-act="mw-status" data-task="${id}" data-to="To do">Reopen</button>`;
+    const proofPanel=`<div class="proof" data-proofdrop="${id}">
+        <p class="note"><b style="color:var(--ink)">Add a screenshot that shows it's done.</b> Choose one, drop it here, or paste it with Ctrl+V / Cmd+V.</p>
+        ${proofPreview[t.id]?`<img class="proof-img" src="${proofPreview[t.id]}" alt="Your screenshot">`:""}
+        <div class="row"><label class="btn">${proofPreview[t.id]?"Choose a different one":"Choose screenshot"}<input type="file" accept="image/*" data-proof-file="${id}" hidden></label></div>
+        <div class="row"><button class="btn primary" data-act="mw-submit" data-task="${id}"${proofBlob[t.id]?"":" disabled"}>Submit and mark done</button><button class="btn" data-act="mw-cancel" data-task="${id}">Cancel</button></div>
+      </div>`;
+    const showProof=proofOpen.has(t.id)&&t.status!=="Done";
+    return `<article class="task${late?" late":""}" data-card="${id}" style="--c:var(${late?"--danger":TSC[t.status]})">
+      <div class="meta">${tPill(t.status)}${t.priority!=="Normal"?pPill(t.priority):""}${t.due?`<span>Due ${dueHTML(t)}</span>`:"<span>No due date</span>"}</div>
+      <h3>${esc(t.title)}</h3>
+      ${t.details?`<p class="details">${esc(t.details)}</p>`:""}
+      ${c.company?`<div class="contact"><b>${esc(c.company)}</b>
+        ${c.owner?`<span>${esc(c.owner)}${c.title?", "+esc(c.title):""}</span>`:""}
+        ${c.city||c.state?`<span class="sub">${esc([c.city,c.state].filter(Boolean).join(", "))}${c.industry?" · "+esc(c.industry):""}</span>`:""}
+        ${c.phone?`<div class="row" style="margin-top:4px"><a class="btn sm" href="tel:${esc(String(c.phone).replace(/[^\d+]/g,""))}">Call ${esc(c.phone)}</a>${ph?`<a class="btn sm" href="https://wa.me/${ph}" target="_blank" rel="noopener">WhatsApp</a>`:""}</div>`:""}</div>`:""}
+      ${t.status==="Done"&&t.proof_path?`<div>${proofImg(t.proof_path,true)}</div>`:""}
+      ${showProof?proofPanel:`<div class="row">${btns}</div>`}
+      <div class="row"><input class="tnote" data-task="${esc(t.id)}" maxlength="2000" placeholder="Add an update, e.g. called, call back Monday" style="flex:1 1 200px;min-width:0" value="${esc(drafts[t.id]||"")}"><button class="btn" data-act="mw-note" data-task="${esc(t.id)}">Add</button></div>
+      <div class="msg err" data-err="${esc(t.id)}" hidden></div>
+      <details${(t.updates||[]).length?"":" hidden"}><summary>Updates (${(t.updates||[]).length})</summary><ul class="log">${updatesHTML(t)}</ul></details>
+    </article>`}).join("");
+  fillProofImages(list);
+}
+
+/* ---------- Loading tasks and team ---------- */
+async function loadTasks(){
+  const {data,error}=await sb.from("tasks").select("*").order("created_at",{ascending:false});
+  if(error){if(me&&me.role==="employee")banner("Couldn't load your tasks: "+error.message,true);return}
+  tasks=data;loadedT=true;
+  if(me&&me.role==="employee"){renderMyWork();return}
+  renderTasks();renderTeam();
+  if(drawer&&!drawer.isNew&&drawer.kind==="t"&&!document.activeElement?.closest("#drawer"))drawTask();
+}
+async function loadTeam(){const {data,error}=await sb.from("team_members").select("*").order("name");if(error)return;team=data;loadedM=true;renderTeam();renderTasks()}
 
 /* ---------- Drawer ---------- */
 function rec(){if(!drawer)return null;return (drawer.kind==="p"?prospects:clients).find(x=>x.id===drawer.id)||null}
@@ -384,8 +726,9 @@ function field(id,label,val,opts={}){
 const PFIELDS=[["company","Company"],["owner","Owner / decision maker"],["title","Title"],["email","Email"],["phone","Phone"],["website","Website"],["address","Address",{full:true}],["city","City"],["state","State"],["industry","Type of manufacturing",{full:true}],["employees","Employees"],["revenue","Est. annual revenue (₹ Cr)"],["factorySize","Factory size"],["yearEst","Year est."],["legalStatus","Legal status"],["segment","Segment",{type:"select",options:SEGMENTS}],["fit","ERP fit",{type:"select",options:["Strong","Good","Medium","Low","Skip"]}],["fitReason","Why this fit",{full:true}],["machines","Machines (e.g. 12 CNC/VMC)"],["tenderBuyers","Tender buyers (HAL, BEL…)"],["source","Source link",{full:true}],["notes","Notes",{type:"textarea",full:true}]];
 const CFIELDS=[["company","Company"],["contact","Contact person"],["email","Email"],["phone","Phone"],["city","City"],["state","State"],["industry","Industry"],["revenue","Est. annual revenue (₹ Cr)"],["employees","Employees"],["product","Product / plan"],["value","Value (₹ per month)",{type:"number"}],["health","Health",{type:"select",options:HEALTH}],["start","Client since",{type:"date"}],["renewal","Renewal date",{type:"date"}],["notes","Notes",{type:"textarea",full:true}]];
 
-function openDrawer(kind,id,isNew){
-  drawer={kind,id,isNew:!!isNew};$("#drawer").hidden=false;$("#scrim").hidden=false;drawRecord();
+function openDrawer(kind,id,isNew,preset){
+  drawer={kind,id,isNew:!!isNew,preset};$("#drawer").hidden=false;$("#scrim").hidden=false;
+  if(kind==="t")drawTask();else if(kind==="m")drawMember();else drawRecord();
 }
 function drawRecord(){
   const d=$("#drawer");const r=drawer.isNew?{fit:"Medium",health:"Active",start:today()}:rec();
@@ -398,6 +741,7 @@ function drawRecord(){
     <div class="dbody">
       ${!drawer.isNew&&isP?`<div class="sec"><div class="row">${statusSelect(r)}
           ${st==="Accepted"?`<button class="btn sm primary" data-act="convert">${clients.some(c=>c.id===r.id)?"Already a client":"Move to clients"}</button>`:""}
+          ${me&&teamReady?`<button class="btn sm" data-act="task-from-prospect">Give a task</button>`:""}
           ${r.source?`<a href="${esc(r.source)}" target="_blank" rel="noopener" class="sub">Source</a>`:""}
           ${r.website?`<a href="${esc(r.website)}" target="_blank" rel="noopener" class="sub">Website</a>`:""}</div></div>`:""}
       ${!drawer.isNew&&isP?qualifyHTML(r):""}
@@ -530,8 +874,13 @@ async function convertToClient(){
 /* ---------- Events ---------- */
 document.addEventListener("click",async ev=>{
   const t=ev.target;
-  if(t.closest("#tab-prospects")){ui.tab="prospects";try{localStorage.setItem("pp-tab","prospects")}catch(e){}render();return}
-  if(t.closest("#tab-clients")){ui.tab="clients";try{localStorage.setItem("pp-tab","clients")}catch(e){}render();return}
+  const tb=t.closest("nav .tab");if(tb){ui.tab=tb.id.slice(4);try{localStorage.setItem("pp-tab",ui.tab)}catch(e){}render();return}
+  const tst=t.closest("#t-rail button");if(tst){ui.tstatus=tst.dataset.tst;renderTasks();return}
+  const mwb=t.closest("#mw-rail button");if(mwb){ui.mw=mwb.dataset.mw;renderMyWork();return}
+  if(t.closest("#add-task")){openDrawer("t",null,true);return}
+  if(t.closest("#add-member")){openDrawer("m",null,true);return}
+  const ttr=t.closest("tr[data-tid]");if(ttr){openDrawer("t",ttr.dataset.tid);return}
+  const mtr=t.closest("tr[data-mid]");if(mtr){openDrawer("m",mtr.dataset.mid);return}
   const gt=t.closest("[data-goto]");if(gt){ui.status=gt.dataset.goto;$("#toast").hidden=true;renderProspects();return}
   const rb=t.closest("#rail button");if(rb){ui.status=rb.dataset.st;renderProspects();return}
   if(t.closest("#add-prospect")){openDrawer("p",null,true);return}
@@ -558,6 +907,34 @@ document.addEventListener("click",async ev=>{
   else if(act==="delete"){$("#del-confirm").innerHTML=`<div class="confirm" style="margin-top:10px"><div>Delete this record and its activity log for good?</div><div class="row"><button class="btn danger" data-act="del-yes">Delete</button><button class="btn" data-act="del-no">Keep</button></div></div>`}
   else if(act==="del-no")$("#del-confirm").innerHTML="";
   else if(act==="del-yes"){try{await db.collection(drawer.kind==="p"?"prospects":"clients").doc(drawer.id).delete();closeDrawer()}catch(e){banner(dbErrText(e),true)}}
+  /* tasks and team (admin) */
+  else if(act==="new-task")openDrawer("t",null,true);
+  else if(act==="go-team"){ui.tab="team";render()}
+  else if(act==="task-from-prospect"){const r=rec();if(r)openDrawer("t",null,true,{prospect_id:r.id,contact:snapshotContact(r)})}
+  else if(act==="task-for")openDrawer("t",null,true,{assigned_to:a.dataset.uid});
+  else if(act==="t-save")saveTask();
+  else if(act==="t-note"){const n=$("#t-note").value.trim();if(!n)return;try{await addTaskNote(drawer.id,n);drawTask()}catch(e){$("#t-msg").textContent="Couldn't add the note: "+e.message}}
+  else if(act==="t-delete"){$("#t-del").innerHTML=`<div class="confirm" style="margin-top:10px"><div>Delete this task and its updates for good?</div><div class="row"><button class="btn danger" data-act="t-del-yes">Delete</button><button class="btn" data-act="t-del-no">Keep</button></div></div>`}
+  else if(act==="t-del-no")$("#t-del").innerHTML="";
+  else if(act==="t-del-yes"){const {error}=await sb.from("tasks").delete().eq("id",drawer.id);if(error){$("#t-msg").textContent="Couldn't delete: "+error.message;return}closeDrawer();loadTasks()}
+  else if(act.startsWith("m-"))memberAction(act);
+  /* my work (employee) */
+  else if(act==="mw-done"){proofOpen.add(a.dataset.task);renderMyWork()}
+  else if(act==="mw-cancel"){clearProof(a.dataset.task);renderMyWork()}
+  else if(act==="mw-submit")submitProof(a.dataset.task,a);
+  else if(act==="mw-status"||act==="mw-note"){
+    const id=a.dataset.task;const err=document.querySelector(`[data-err="${CSS.escape(id)}"]`);if(err)err.hidden=true;
+    a.disabled=true;
+    try{
+      if(act==="mw-status")await setTaskStatus(id,a.dataset.to);
+      else{const inp=document.querySelector(`input.tnote[data-task="${CSS.escape(id)}"]`);const n=inp.value.trim();if(!n){a.disabled=false;inp.focus();return}inp.value="";await addTaskNote(id,n)}
+    }catch(e){a.disabled=false;if(err){err.hidden=false;err.textContent="Couldn't save: "+(e.message||"try again")}}
+  }
+});
+document.addEventListener("keydown",ev=>{
+  if(ev.key!=="Enter")return;const t=ev.target;
+  if(t.matches("input.tnote")){ev.preventDefault();document.querySelector(`[data-act="mw-note"][data-task="${CSS.escape(t.dataset.task)}"]`)?.click()}
+  else if(t.id==="t-note"){ev.preventDefault();document.querySelector('[data-act="t-note"]')?.click()}
 });
 document.addEventListener("change",ev=>{
   const t=ev.target;
@@ -569,8 +946,22 @@ document.addEventListener("change",ev=>{
   if(t.matches("input.q")){saveQualify();return}
   if(t.id==="f-contact"){ui.contact=t.value;renderProspects()}
   if(t.id==="f-sort"){ui.sort=t.value;renderProspects()}
+  if(t.id==="f-who"){ui.who=t.value;renderTasks()}
+  if(t.matches("input[data-proof-file]")&&t.files&&t.files[0]){setProofFile(t.dataset.proofFile,t.files[0])}
 });
-document.addEventListener("input",ev=>{if(ev.target.id==="m-body"){const wa=$("#wa");if(wa){const ph=wa.dataset.ph;wa.href=`https://wa.me/${ph}?text=${encodeURIComponent(ev.target.value)}`}}if(ev.target.id==="q"){ui.q=ev.target.value;renderProspects()}if(ev.target.id==="cq"){ui.cq=ev.target.value;renderClients()}});
+/* Screenshot by paste or drag and drop into an open "Mark done" panel */
+document.addEventListener("paste",ev=>{
+  if(!me||me.role!=="employee"||!proofOpen.size)return;
+  const item=[...(ev.clipboardData&&ev.clipboardData.items||[])].find(i=>i.type.startsWith("image/"));if(!item)return;
+  ev.preventDefault();
+  const card=document.activeElement&&document.activeElement.closest&&document.activeElement.closest("[data-card]");
+  const id=card&&proofOpen.has(card.dataset.card)?card.dataset.card:[...proofOpen].pop();
+  setProofFile(id,item.getAsFile());
+});
+document.addEventListener("dragover",ev=>{const z=ev.target.closest&&ev.target.closest("[data-proofdrop]");if(z){ev.preventDefault();z.classList.add("drag")}});
+document.addEventListener("dragleave",ev=>{const z=ev.target.closest&&ev.target.closest("[data-proofdrop]");if(z)z.classList.remove("drag")});
+document.addEventListener("drop",ev=>{const z=ev.target.closest&&ev.target.closest("[data-proofdrop]");if(!z)return;ev.preventDefault();const f=ev.dataTransfer.files&&ev.dataTransfer.files[0];if(f)setProofFile(z.dataset.proofdrop,f)});
+document.addEventListener("input",ev=>{if(ev.target.id==="m-body"){const wa=$("#wa");if(wa){const ph=wa.dataset.ph;wa.href=`https://wa.me/${ph}?text=${encodeURIComponent(ev.target.value)}`}}if(ev.target.id==="q"){ui.q=ev.target.value;renderProspects()}if(ev.target.id==="cq"){ui.cq=ev.target.value;renderClients()}if(ev.target.id==="tq"){ui.tq=ev.target.value;renderTasks()}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&drawer)closeDrawer()});
 
 /* ---------- Boot ---------- */
@@ -599,7 +990,41 @@ async function boot(){
 /* ---------- Sign-in (Supabase Auth) ---------- */
 let booted=false;
 function toEmail(u){u=u.trim().toLowerCase();return u.includes("@")?u:u+"@"+(CFG.loginEmailDomain||"nikos-outbound.local")}
-function unlock(){$("#lock").hidden=true;document.body.classList.remove("locked");if(!booted){booted=true;boot()}}
+function lockWith(msg){me=null;document.body.removeAttribute("data-role");$("#lock").hidden=false;document.body.classList.add("locked");$("#lock-err").textContent=msg}
+// Who is signed in decides the view: the admin gets the full dashboard plus
+// Tasks and Team; an employee gets only "My work". The database enforces the
+// same split, so this only chooses what to draw.
+async function unlock(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user){lockWith("");return}
+  const {data:m,error}=await sb.from("team_members").select("*").eq("user_id",user.id).maybeSingle();
+  if(error){
+    // Team tables not in the database yet (migration 0003 not applied):
+    // keep working exactly as before, as the admin, without Tasks and Team.
+    if(/team_members|schema cache|does not exist|PGRST205|42P01/i.test((error.message||"")+(error.code||""))){teamReady=false;me={user_id:user.id,name:"",role:"admin",active:true}}
+    else{lockWith("Couldn't check your access: "+error.message);return}
+  }else if(!m){await sb.auth.signOut();lockWith("This login isn't on the team. Ask Nirvan to add you.");return}
+  else if(!m.active){await sb.auth.signOut();lockWith("This login has been switched off. Ask Nirvan if you need access.");return}
+  else me=m;
+  document.body.dataset.role=me.role;
+  $("#who").textContent=me.name||"";
+  $("#lock").hidden=true;document.body.classList.remove("locked");
+  if(booted)return;booted=true;
+  if(me.role==="employee"){
+    $("#product").textContent="My work";document.title="My work · Nikos";
+    render();loadTasks();
+    setInterval(()=>{if(!document.hidden)loadTasks()},30000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadTasks()});
+    return;
+  }
+  if(teamReady){
+    $("#tab-tasks").hidden=false;$("#tab-team").hidden=false;
+    loadTeam();loadTasks();
+    setInterval(()=>{if(!document.hidden){loadTasks();loadTeam()}},60000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadTasks()});
+  }
+  render();boot();
+}
 $("#lock-form").addEventListener("submit",async ev=>{
   ev.preventDefault();const err=$("#lock-err");err.textContent="";
   if(!sb){err.textContent="This site isn't connected to its database yet (config.js is missing its Supabase URL and key).";return}
@@ -607,8 +1032,8 @@ $("#lock-form").addEventListener("submit",async ev=>{
   if(!u.trim()||!pw){err.textContent="Enter your username and password.";return}
   const btn=ev.submitter||$("#lock-form button");btn.disabled=true;
   const {error}=await sb.auth.signInWithPassword({email:toEmail(u),password:pw});btn.disabled=false;
-  if(error){err.textContent=/invalid/i.test(error.message)?"That username or password is wrong.":"Couldn't sign in: "+error.message;$("#lock-pass").value="";$("#lock-pass").focus();return}
-  $("#lock-pass").value="";unlock();
+  if(error){err.textContent=/invalid/i.test(error.message)?"That username or password is wrong.":/banned/i.test(error.message)?"This login has been switched off. Ask Nirvan if you need access.":"Couldn't sign in: "+error.message;$("#lock-pass").value="";$("#lock-pass").focus();return}
+  $("#lock-pass").value="";await unlock();
 });
 $("#signout").addEventListener("click",async()=>{if(sb)await sb.auth.signOut();location.reload()});
 document.body.classList.add("locked");

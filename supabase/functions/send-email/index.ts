@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json(405, { code: "bad_request", message: "POST only" });
 
-  // Only signed-in users listed in outbound.allowed_users may send.
+  // Only the admin may send (outbound.is_allowed() means "is the admin" since 0003_team_tasks).
   const auth = req.headers.get("Authorization") ?? "";
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: auth } },
